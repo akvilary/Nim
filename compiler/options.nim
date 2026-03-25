@@ -239,6 +239,7 @@ type
     genericsOpenSym
     vtables
     typeBoundOps
+    gcSafeByDefault
 
   LegacyFeature* = enum
     allowSemcheckedAstModification,

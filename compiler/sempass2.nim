@@ -1115,8 +1115,9 @@ proc trackCall(tracked: PEffects; n: PNode) =
       var effectList = op.n[0]
       if a.kind == nkSym and a.sym.kind == skMethod:
         if {sfBase, sfThread} * a.sym.flags == {sfBase}:
-          if tracked.config.hasWarn(warnGcUnsafe): warnAboutGcUnsafe(n, tracked.config)
-          markGcUnsafe(tracked, a)
+          if gcSafeByDefault notin tracked.c.features or sfGcUnsafe in a.sym.flags:
+            if tracked.config.hasWarn(warnGcUnsafe): warnAboutGcUnsafe(n, tracked.config)
+            markGcUnsafe(tracked, a)
         propagateEffects(tracked, n, a.sym)
       elif isNoEffectList(effectList):
         if isForwardedProc(a):
@@ -1828,7 +1829,10 @@ proc trackProc*(c: PContext; s: PSym, body: PNode) =
     var partitions = computeGraphPartitions(s, body, g, {borrowChecking})
     checkBorrowedLocations(partitions, body, g.config)
 
-  if sfThread in s.flags and t.gcUnsafe:
+  let enforceGcSafe = sfThread in s.flags or
+    (gcSafeByDefault in c.features and sfGcUnsafe notin s.flags and
+     not belongsToStdlib(g, c.module))
+  if enforceGcSafe and t.gcUnsafe:
     if optThreads in g.config.globalOptions and optThreadAnalysis in g.config.globalOptions:
       #localError(s.info, "'$1' is not GC-safe" % s.name.s)
       listGcUnsafety(s, onlyWarning=false, g.config)
@@ -1847,6 +1851,9 @@ proc trackProc*(c: PContext; s: PSym, body: PNode) =
         localError(g.config, s.info, "") # simple error for `system.compiles` context
   if not t.gcUnsafe:
     s.typ.incl tfGcSafe
+    if gcSafeByDefault in c.features and sfGcUnsafe notin s.flags and
+        s.kind == skMethod and not belongsToStdlib(g, c.module):
+      incl(s, sfThread)
   if not t.hasSideEffect and sfSideEffect notin s.flags:
     s.typ.incl tfNoSideEffect
   when defined(drnim):

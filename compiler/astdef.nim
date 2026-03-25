@@ -136,6 +136,7 @@ type
                       # in user messages.
     sfAllUntyped      # macro or template is immediately expanded in a generic context
     sfTemplateRedefinition # symbol is a redefinition of an earlier template
+    sfGcUnsafe            # proc explicitly marked as gc-unsafe (opt-out from gcSafeByDefault)
 
   TSymFlags* = set[TSymFlag]
 

@@ -44,7 +44,7 @@ template createCb(futTyp, strName, identName, futureVarCompletions: untyped) =
             raise newException(AssertionDefect, msg % strName)
         else:
           {.gcsafe.}:
-            next.addCallback(cast[proc() {.closure, gcsafe.}](proc =
+            next.addCallback(cast[proc() {.closure, gcsafe.}](proc () {.gcunsafe.} =
               identName(fut, it)))
     except Exception:
       futureVarCompletions
@@ -283,6 +283,9 @@ proc asyncSingleProc(prc: NimNode): NimNode =
     # If proc has an explicit gcsafe pragma, we add it to iterator as well.
     if prc.pragma.findChild(it.kind in {nnkSym, nnkIdent} and $it == "gcsafe") != nil:
       closureIterator.addPragma(newIdentNode("gcsafe"))
+    # If proc has an explicit gcunsafe pragma, propagate to iterator as well.
+    if prc.pragma.findChild(it.kind in {nnkSym, nnkIdent} and $it == "gcunsafe") != nil:
+      closureIterator.addPragma(newIdentNode("gcunsafe"))
     outerProcBody.add(closureIterator)
 
     # -> createCb()
@@ -295,6 +298,14 @@ proc asyncSingleProc(prc: NimNode): NimNode =
       cbName,
       createFutureVarCompletions(futureVarIdents, nil)
     )
+    # If proc has an explicit gcunsafe pragma, propagate to callback and its inner procs.
+    if prc.pragma.findChild(it.kind in {nnkSym, nnkIdent} and $it == "gcunsafe") != nil:
+      proc addGcUnsafePragma(n: NimNode) =
+        for i in 0..<n.len:
+          if n[i].kind in {nnkProcDef, nnkLambda, nnkDo, nnkFuncDef}:
+            n[i].addPragma(newIdentNode("gcunsafe"))
+          addGcUnsafePragma(n[i])
+      addGcUnsafePragma(procCb)
     outerProcBody.add procCb
 
     # -> var retFuture = newFuture[T]()

@@ -1266,6 +1266,7 @@ proc genFlags*(s: set[TSymFlag]; dest: var string) =
     of sfAnon: dest.add "a0"
     of sfAllUntyped: dest.add "a1"
     of sfTemplateRedefinition: dest.add "t1"
+    of sfGcUnsafe: dest.add "g4"
 
 
 proc parse*(t: typedesc[TSymFlag]; s: string): set[TSymFlag] =
@@ -1360,6 +1361,9 @@ proc parse*(t: typedesc[TSymFlag]; s: string): set[TSymFlag] =
         inc i
       elif i+1 < s.len and s[i+1] == '3':
         result.incl sfGoto
+        inc i
+      elif i+1 < s.len and s[i+1] == '4':
+        result.incl sfGcUnsafe
         inc i
       else: result.incl sfGlobal
     of 'i':
